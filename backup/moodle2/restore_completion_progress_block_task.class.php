@@ -43,7 +43,7 @@ class restore_completion_progress_block_task extends restore_block_task {
         $courseid = $this->get_courseid();
 
         if ($configdata = $DB->get_field('block_instances', 'configdata', ['id' => $id])) {
-            $config = (array)unserialize(base64_decode($configdata));
+            $config = (array)unserialize_object(base64_decode($configdata));
             $newactivities = [];
             $newgroup = '0';
 

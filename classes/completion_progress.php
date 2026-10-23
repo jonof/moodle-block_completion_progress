@@ -277,7 +277,7 @@ class completion_progress implements \renderable, \templatable {
             throw new coding_exception('cannot re-specialise for a different block instance');
         }
         $this->blockinstance = $instance;
-        $this->blockconfig = (object)(array)unserialize(base64_decode($instance->configdata ?? ''));
+        $this->blockconfig = (object)(array)unserialize_object(base64_decode($instance->configdata ?? ''));
 
         $this->load_activities($selectedonly);
         $this->filter_visible_activities();

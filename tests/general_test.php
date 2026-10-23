@@ -312,7 +312,7 @@ final class general_test extends \advanced_testcase {
         $this->assertCount(2, $blocks);
 
         array_walk($blocks, function ($record) {
-            $record->config = unserialize(base64_decode($record->configdata));
+            $record->config = unserialize_object(base64_decode($record->configdata));
         });
         $copyblockmap = array_flip(array_map(function ($record) {
             return $record->config->progressTitle;
