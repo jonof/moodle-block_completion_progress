@@ -277,7 +277,9 @@ final class assign_completion_test extends \block_completion_progress\tests\comp
             $this->course
         );
 
-        if ($requireallteammemberssubmit == 0) {    // One-per-group.
+        if ($requireallteammemberssubmit == 0) {
+            // One-per-group.
+
             // Student 1 submits for Group 1.
             $this->assert_progress_completion($student1, $cm, COMPLETION_INCOMPLETE);
             $this->assert_progress_completion($student2, $cm, COMPLETION_INCOMPLETE);

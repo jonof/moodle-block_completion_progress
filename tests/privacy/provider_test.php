@@ -22,6 +22,7 @@
  * @copyright  2025 Jonathon Fowler <fowlerj@usq.edu.au>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 namespace block_completion_progress\privacy;
 
 use block_completion_progress\privacy\provider;
