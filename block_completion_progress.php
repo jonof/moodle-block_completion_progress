@@ -194,17 +194,26 @@ class block_completion_progress extends block_base {
                        bi.id";
 
         foreach ($courses as $course) {
-            // Get specific block config and context.
+            if (!$course->visible) {
+                continue;
+            }
+
+            $context = context_course::instance($course->id);
+            $params = ['contextid' => $context->id, 'pagetype' => 'course-view-%'];
+            $birecs = $DB->get_records_sql($sql, $params);
+            if (!$birecs) {
+                continue;
+            }
+
             $courseprogress = new completion_progress($course);
-            if (!$course->visible || !$courseprogress->get_completion_info()->is_enabled()) {
+            if (!$courseprogress->get_completion_info()->is_enabled()) {
                 continue;
             }
 
             $courseprogress->for_user($USER);
             $blockprogresses = [];
 
-            $params = ['contextid' => $courseprogress->get_context()->id, 'pagetype' => 'course-view-%'];
-            foreach ($DB->get_records_sql($sql, $params) as $birec) {
+            foreach ($birecs as $birec) {
                 $blockprogress = (clone $courseprogress)->for_block_instance($birec);
                 $blockinstance = $blockprogress->get_block_instance();
                 $blockconfig = $blockprogress->get_block_config();
