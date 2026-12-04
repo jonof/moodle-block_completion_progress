@@ -182,6 +182,10 @@
     width: 6rem;
     text-align: center;
 }
+/* A fixed layout takes column widths from the header row, so shrink collapsed columns there. */
+#page-blocks-completion_progress-overview #overview th.header:has(> a[data-action="show"]) {
+    width: 2rem;
+}
 #page-blocks-completion_progress-overview .bulkactions {
     display: none;
 }
