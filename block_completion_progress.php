@@ -227,7 +227,7 @@ class block_completion_progress extends block_base {
                 if (
                     !empty($blockconfig->group) &&
                     !has_capability('moodle/site:accessallgroups', $courseprogress->get_context()) &&
-                    !$this->check_group_membership($blockconfig->group, $course->id)
+                    !helpers::check_group_membership($blockconfig->group, $course->id)
                 ) {
                     continue;
                 }
@@ -272,7 +272,7 @@ class block_completion_progress extends block_base {
         if (
             !empty($this->config->group) &&
             !has_capability('moodle/site:accessallgroups', $this->context) &&
-            !$this->check_group_membership($this->config->group, $COURSE->id)
+            !helpers::check_group_membership($this->config->group, $COURSE->id)
         ) {
             return false;
         }
@@ -320,26 +320,5 @@ class block_completion_progress extends block_base {
         }
 
         return true;
-    }
-
-    /**
-     * Determines whether the current user is a member of a given group or grouping
-     *
-     * @param string $group    The group or grouping identifier starting with 'group-' or 'grouping-'
-     * @param int    $courseid The ID of the course containing the block instance
-     * @return boolean value indicating membership
-     */
-    private function check_group_membership($group, $courseid) {
-        global $USER;
-
-        if ($group === '0') {
-            return true;
-        } else if ((substr($group, 0, 6) == 'group-') && ($groupid = intval(substr($group, 6)))) {
-            return groups_is_member($groupid, $USER->id);
-        } else if ((substr($group, 0, 9) == 'grouping-') && ($groupingid = intval(substr($group, 9)))) {
-            return array_key_exists($groupingid, groups_get_user_groups($courseid, $USER->id));
-        }
-
-        return false;
     }
 }

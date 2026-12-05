@@ -18,8 +18,8 @@ Feature: Using Completion Progress block overview
       | enablenotes | 1 |
       | messaging | 1 |
     And the following "courses" exist:
-      | fullname | shortname | category | enablecompletion |
-      | Course 1 | C1        | 0        | 1                |
+      | fullname | shortname | category | enablecompletion | groupmode |
+      | Course 1 | C1        | 0        | 1                | 1         |
     And the following "course enrolments" exist:
       | user     | course | role           |
       | student1 | C1     | student        |

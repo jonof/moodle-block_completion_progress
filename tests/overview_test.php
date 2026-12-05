@@ -88,10 +88,14 @@ final class overview_test extends \advanced_testcase {
 
         $this->course = $generator->create_course([
           'enablecompletion' => 1,
+          'groupmode' => SEPARATEGROUPS,
         ]);
 
-        $this->teachers[0] = $generator->create_and_enrol($this->course, 'teacher');
-        $this->setUser($this->teachers[0]);
+        $this->teachers[0] = $generator->create_and_enrol($this->course, 'editingteacher');
+        $this->teachers[1] = $generator->create_and_enrol($this->course, 'teacher');
+
+        // Default to non-editing teacher (without accessallgroups).
+        $this->setUser($this->teachers[1]);
 
         $this->groups[0] = $generator->create_group(['courseid' => $this->course->id]);
         $this->groups[1] = $generator->create_group(['courseid' => $this->course->id]);
@@ -137,6 +141,9 @@ final class overview_test extends \advanced_testcase {
      */
     public function test_overview_options(): void {
         global $PAGE;
+
+        // As the editing teacher (with accessallgroups).
+        $this->setUser($this->teachers[0]);
 
         // Add a block.
         $context = \context_course::instance($this->course->id);
@@ -230,6 +237,9 @@ final class overview_test extends \advanced_testcase {
     public function test_overview_percentage_sort(): void {
         global $PAGE;
 
+        // As the editing teacher (with accessallgroups).
+        $this->setUser($this->teachers[0]);
+
         $PAGE->set_url('/');
         $generator = $this->getDataGenerator();
 
@@ -291,5 +301,178 @@ final class overview_test extends \advanced_testcase {
         $student2pos = strpos($text, '<input id="user' . $this->students[2]->id . '" ');
         $this->assertGreaterThan($student2pos, $student0pos, 'Student 2 > Student 0');
         $this->assertGreaterThan($student0pos, $student1pos, 'Student 0 > Student 1');
+    }
+
+    /**
+     * Test the overview table with a course/blockinstance disparity.
+     * @covers \block_completion_progress\table\overview
+     */
+    public function test_overview_course_blockinstance_sanity(): void {
+        global $PAGE;
+
+        $PAGE->set_url('/');
+        $generator = $this->getDataGenerator();
+
+        // Add a block in course 1.
+        $generator->create_module('page', [
+            'course' => $this->course->id,
+            'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+        $context = \context_course::instance($this->course->id);
+        $blockinfo = [
+            'parentcontextid' => $context->id,
+            'pagetypepattern' => 'course-view-*',
+            'showinsubcontexts' => 0,
+            'defaultweight' => 5,
+            'timecreated' => time(),
+            'timemodified' => time(),
+            'defaultregion' => 'side-post',
+            'configdata' => base64_encode(serialize((object)[
+                'orderby' => defaults::ORDERBY,
+                'longbars' => defaults::LONGBARS,
+                'progressBarIcons' => 0, // Non-default.
+                'showpercentage' => defaults::SHOWPERCENTAGE,
+                'progressTitle' => "",
+                'activitiesincluded' => defaults::ACTIVITIESINCLUDED,
+            ])),
+        ];
+        $blockinstance = $generator->create_block('completion_progress', $blockinfo);
+
+        // Add another course.
+        $course2 = $generator->create_course(['enablecompletion' => 1]);
+        $generator->create_module('page', [
+            'course' => $course2->id,
+            'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+        $generator->enrol_user($this->teachers[0]->id, $course2->id, 'teacher');
+
+        $table = new \block_completion_progress\table\overview('block_completion_progress-overview-' . $blockinstance->id);
+        $filterset = new \block_completion_progress\table\overview_filterset();
+        $filterset->add_filter(new integer_filter('courseid', filter::JOINTYPE_DEFAULT, [(int)$course2->id]));
+        $filterset->add_filter(new integer_filter('blockinstanceid', filter::JOINTYPE_DEFAULT, [(int)$blockinstance->id]));
+
+        $popped = false;
+        try {
+            $table->set_filterset($filterset);
+        } catch (\Throwable $ex) {
+            $this->assertInstanceOf(\moodle_exception::class, $ex);
+            $this->assertSame('errorinvalidblockinstanceid', $ex->errorcode);
+            $popped = true;
+        }
+        $this->assertTrue($popped);
+    }
+
+    /**
+     * Test the overview table with a blockinstance denied by group membership.
+     * @covers \block_completion_progress\table\overview
+     */
+    public function test_overview_group_sanity(): void {
+        global $PAGE;
+
+        $PAGE->set_url('/');
+        $generator = $this->getDataGenerator();
+
+        // Add a block in course 1.
+        $generator->create_module('page', [
+            'course' => $this->course->id,
+            'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+        $context = \context_course::instance($this->course->id);
+        $blockinfo = [
+            'parentcontextid' => $context->id,
+            'pagetypepattern' => 'course-view-*',
+            'showinsubcontexts' => 0,
+            'defaultweight' => 5,
+            'timecreated' => time(),
+            'timemodified' => time(),
+            'defaultregion' => 'side-post',
+            'configdata' => base64_encode(serialize((object)[
+                'orderby' => defaults::ORDERBY,
+                'longbars' => defaults::LONGBARS,
+                'progressBarIcons' => 0, // Non-default.
+                'showpercentage' => defaults::SHOWPERCENTAGE,
+                'progressTitle' => "",
+                'activitiesincluded' => defaults::ACTIVITIESINCLUDED,
+                'group' => 'group-' . $this->groups[0]->id,
+            ])),
+        ];
+        $blockinstance = $generator->create_block('completion_progress', $blockinfo);
+
+        $table = new \block_completion_progress\table\overview('block_completion_progress-overview-' . $blockinstance->id);
+        $filterset = new \block_completion_progress\table\overview_filterset();
+        $filterset->add_filter(new integer_filter('courseid', filter::JOINTYPE_DEFAULT, [(int)$this->course->id]));
+        $filterset->add_filter(new integer_filter('blockinstanceid', filter::JOINTYPE_DEFAULT, [(int)$blockinstance->id]));
+
+        $popped = false;
+        try {
+            $table->set_filterset($filterset);
+        } catch (\Throwable $ex) {
+            $this->assertInstanceOf(\moodle_exception::class, $ex);
+            $this->assertSame('notmemberofgroup', $ex->errorcode);
+            $popped = true;
+        }
+        $this->assertTrue($popped);
+    }
+
+    /**
+     * Test that non-accessallgroups teachers can only filter to groups they're member of.
+     * @covers \block_completion_progress\table\overview
+     */
+    public function test_overview_non_accessallgroups_filter(): void {
+        global $PAGE;
+
+        $PAGE->set_url('/');
+        $generator = $this->getDataGenerator();
+
+        // Add a block.
+        $generator->create_module('page', [
+            'course' => $this->course->id,
+            'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+        $context = \context_course::instance($this->course->id);
+        $blockinfo = [
+            'parentcontextid' => $context->id,
+            'pagetypepattern' => 'course-view-*',
+            'showinsubcontexts' => 0,
+            'defaultweight' => 5,
+            'timecreated' => time(),
+            'timemodified' => time(),
+            'defaultregion' => 'side-post',
+            'configdata' => base64_encode(serialize((object)[
+                'orderby' => defaults::ORDERBY,
+                'longbars' => defaults::LONGBARS,
+                'progressBarIcons' => 0, // Non-default.
+                'showpercentage' => defaults::SHOWPERCENTAGE,
+                'progressTitle' => "",
+                'activitiesincluded' => defaults::ACTIVITIESINCLUDED,
+            ])),
+        ];
+        $blockinstance = $this->getDataGenerator()->create_block('completion_progress', $blockinfo);
+
+        // Put the non-editing teacher into group 0.
+        $generator->create_group_member([
+            'groupid' => $this->groups[0]->id,
+            'userid' => $this->teachers[1]->id,
+        ]);
+
+        // Try and snoop at both groups 0 (even) and 1 (odd).
+        $table = new \block_completion_progress\table\overview('block_completion_progress-overview-' . $blockinstance->id);
+        $filterset = new \block_completion_progress\table\overview_filterset();
+        $filterset->add_filter(new integer_filter('courseid', filter::JOINTYPE_DEFAULT, [(int)$this->course->id]));
+        $filterset->add_filter(new integer_filter('blockinstanceid', filter::JOINTYPE_DEFAULT, [(int)$blockinstance->id]));
+        $filterset->add_filter(
+            new integer_filter('groups', filter::JOINTYPE_ANY, array_map(fn($g) => (int)$g->id, $this->groups))
+        );
+        $table->set_filterset($filterset);
+
+        ob_start();
+        $table->out(30, false);
+        $text = ob_get_clean();
+
+        // Expect evens can be seen and odds cannot.
+        $this->assertStringContainsString('<input id="user' . $this->students[0]->id . '" ', $text);
+        $this->assertStringNotContainsString('<input id="user' . $this->students[1]->id . '" ', $text);
+        $this->assertStringContainsString('<input id="user' . $this->students[2]->id . '" ', $text);
+        $this->assertStringNotContainsString('<input id="user' . $this->students[3]->id . '" ', $text);
     }
 }

@@ -105,7 +105,10 @@ class overview_filter extends \core\output\datafilter {
         $options = [];
         $allgroups = groups_get_all_groups(
             $this->course->id,
-            has_capability('moodle/site:accessallgroups', $this->context) ? 0 : $USER->id
+            (
+                $this->course->groupmode == SEPARATEGROUPS &&
+                !has_capability('moodle/site:accessallgroups', $this->context)
+            ) ? $USER->id : 0
         );
         foreach ($allgroups as $rec) {
             $options[] = (object) [
