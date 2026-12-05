@@ -160,7 +160,7 @@ class overview extends sql_table implements dynamic, renderable {
      * will only be used if there is a fullname column defined for the table.
      */
     public function query_db($pagesize, $useinitialsbar = true) {
-        global $DB;
+        global $DB, $USER;
 
         $userfields = \core_user\fields::for_userpic()->with_identity($this->context)
             ->get_sql('u', true, '', '', false);
@@ -275,8 +275,23 @@ class overview extends sql_table implements dynamic, renderable {
             $fwheres = "NOT ($fwheres)";
         }
 
+        // Constrain groups to those a non-accessallgroups user is a member of when the course is in 'separate groups' mode.
+        if ($this->course->groupmode == SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups', $this->context)) {
+            $groupids = array_map(fn($g) => (int)$g->id, groups_get_all_groups($this->courseid, $USER->id));
+            [$aagwhere, $aagparams] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED, 'aag', true, '0');
+            $aagwhere = "EXISTS (
+                SELECT 1 FROM {groups_members} aag1
+                WHERE aag1.userid = u.id AND aag1.groupid {$aagwhere}
+            )";
+            $params += $aagparams;
+        } else {
+            $aagwhere = '1=1';
+        }
+
         $total = $DB->count_records_sql(
-            "SELECT COUNT(DISTINCT u.id) FROM {user} u {$enroljoin->joins} {$fjoins} WHERE {$enroljoin->wheres} AND ({$fwheres})",
+            "SELECT COUNT(DISTINCT u.id)
+                FROM {user} u {$enroljoin->joins} {$fjoins}
+                WHERE {$enroljoin->wheres} AND ({$fwheres}) AND ({$aagwhere})",
             $params
         );
         $this->use_pages = true;
@@ -292,7 +307,7 @@ class overview extends sql_table implements dynamic, renderable {
                 FROM {user} u {$enroljoin->joins} {$fjoins} {$userfields->joins}
                     LEFT JOIN {user_lastaccess} l ON l.userid = u.id AND l.courseid = :courseid
                     LEFT JOIN {block_completion_progress} b ON b.userid = u.id AND b.blockinstanceid = :bi
-                WHERE {$enroljoin->wheres} AND {$twhere} AND ({$fwheres})
+                WHERE {$enroljoin->wheres} AND {$twhere} AND ({$fwheres}) AND ({$aagwhere})
                 ORDER BY {$this->get_sql_sort()}",
             $params,
             $this->get_page_start(),
