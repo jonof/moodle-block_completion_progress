@@ -76,6 +76,7 @@ final class general_test extends \advanced_testcase {
         $this->resetAfterTest(true);
 
         set_config('enablecompletion', 1);
+        set_config('enableavailability', 1);
 
         $generator = $this->getDataGenerator();
 
@@ -371,51 +372,51 @@ final class general_test extends \advanced_testcase {
         $this->assertEquals('', $activities[1]->url);
     }
 
-    /** @var int Section state mask. */
-    const SECTION_MASK            = 0b00001111;
     /** @var int Section visibility - visible. */
-    const SECTION_VISIBLE         = 0b00000000;
+    const SECTION_VISIBLE         = 0b0000;
     /** @var int Section visibility - hidden. */
-    const SECTION_HIDDEN          = 0b00000001;
-    /** @var int Section availability bit - visible if unavailable. */
-    const SECTION_AVVISIBLE_BIT   = 0b00000000;
-    /** @var int Section availability bit - hidden if unavailable. */
-    const SECTION_AVHIDDEN_BIT    = 0b00000010;
+    const SECTION_HIDDEN          = 0b0001;
+    /** @var int Section availability - visible if unavailable. */
+    const SECTION_AVVISIBLE       = 0b0000;
+    /** @var int Section availability - hidden if unavailable. */
+    const SECTION_AVHIDDEN        = 0b0010;
     /** @var int Section availability bit - past-dated condition. */
-    const SECTION_AVPAST_BIT      = 0b00000100;
+    const SECTION_AVPAST_BIT      = 0b0100;
     /** @var int Section availability bit - future-dated condition. */
-    const SECTION_AVFUTURE_BIT    = 0b00001000;
+    const SECTION_AVFUTURE_BIT    = 0b1000;
     /** @var int Section availability - past-dated condition, visible if unavailable. */
-    const SECTION_AVPASTVISIBLE   = (self::SECTION_AVVISIBLE_BIT | self::SECTION_AVPAST_BIT);
+    const SECTION_AVPASTVISIBLE   = (self::SECTION_AVVISIBLE | self::SECTION_AVPAST_BIT);
     /** @var int Section availability - past-dated condition, hidden if unavailable. */
-    const SECTION_AVPASTHIDDEN    = (self::SECTION_AVHIDDEN_BIT | self::SECTION_AVPAST_BIT);
+    const SECTION_AVPASTHIDDEN    = (self::SECTION_AVHIDDEN | self::SECTION_AVPAST_BIT);
     /** @var int Section availability - future-dated condition, visible if unavailable. */
-    const SECTION_AVFUTUREVISIBLE = (self::SECTION_AVVISIBLE_BIT | self::SECTION_AVFUTURE_BIT);
+    const SECTION_AVFUTUREVISIBLE = (self::SECTION_AVVISIBLE | self::SECTION_AVFUTURE_BIT);
     /** @var int Section availability - future-dated condition, hidden if unavailable. */
-    const SECTION_AVFUTUREHIDDEN  = (self::SECTION_AVHIDDEN_BIT | self::SECTION_AVFUTURE_BIT);
+    const SECTION_AVFUTUREHIDDEN  = (self::SECTION_AVHIDDEN | self::SECTION_AVFUTURE_BIT);
 
-    /** @var int Activity state mask. */
-    const ACTIVITY_MASK            = 0b11110000;
+    /** @var int Activity visibility mask. */
+    const ACTIVITY_VIS_MASK         = 0b00011;
     /** @var int Activity visibility - visible. */
-    const ACTIVITY_VISIBLE         = 0b00000000;
+    const ACTIVITY_VISIBLE         = 0b00000;
+    /** @var int Activity visibility - hidden. */
+    const ACTIVITY_HIDDEN          = 0b00001;
     /** @var int Activity visibility - hidden but available. */
-    const ACTIVITY_STEALTH         = 0b00010000;
-    /** @var int Activity availability bit - visible if unavailable. */
-    const ACTIVITY_AVVISIBLE_BIT   = 0b00000000;
-    /** @var int Activity availability bit - hidden if unavailable. */
-    const ACTIVITY_AVHIDDEN_BIT    = 0b00100000;
+    const ACTIVITY_STEALTH         = 0b00010;
+    /** @var int Activity availability - visible if unavailable. */
+    const ACTIVITY_AVVISIBLE       = 0b00000;
+    /** @var int Activity availability - hidden if unavailable. */
+    const ACTIVITY_AVHIDDEN        = 0b00100;
     /** @var int Activity availability bit - past-dated condition. */
-    const ACTIVITY_AVPAST_BIT      = 0b01000000;
+    const ACTIVITY_AVPAST_BIT      = 0b01000;
     /** @var int Activity availability bit - future-dated condition. */
-    const ACTIVITY_AVFUTURE_BIT    = 0b10000000;
+    const ACTIVITY_AVFUTURE_BIT    = 0b10000;
     /** @var int Activity availability - past-dated condition, visible if unavailable. */
-    const ACTIVITY_AVPASTVISIBLE   = (self::ACTIVITY_AVVISIBLE_BIT | self::ACTIVITY_AVPAST_BIT);
+    const ACTIVITY_AVPASTVISIBLE   = (self::ACTIVITY_AVVISIBLE | self::ACTIVITY_AVPAST_BIT);
     /** @var int Activity availability - past-dated condition, hidden if unavailable. */
-    const ACTIVITY_AVPASTHIDDEN    = (self::ACTIVITY_AVHIDDEN_BIT | self::ACTIVITY_AVPAST_BIT);
+    const ACTIVITY_AVPASTHIDDEN    = (self::ACTIVITY_AVHIDDEN | self::ACTIVITY_AVPAST_BIT);
     /** @var int Activity availability - future-dated condition, visible if unavailable. */
-    const ACTIVITY_AVFUTUREVISIBLE = (self::ACTIVITY_AVVISIBLE_BIT | self::ACTIVITY_AVFUTURE_BIT);
+    const ACTIVITY_AVFUTUREVISIBLE = (self::ACTIVITY_AVVISIBLE | self::ACTIVITY_AVFUTURE_BIT);
     /** @var int Activity availability - future-dated condition, hidden if unavailable. */
-    const ACTIVITY_AVFUTUREHIDDEN  = (self::ACTIVITY_AVHIDDEN_BIT | self::ACTIVITY_AVFUTURE_BIT);
+    const ACTIVITY_AVFUTUREHIDDEN  = (self::ACTIVITY_AVHIDDEN | self::ACTIVITY_AVFUTURE_BIT);
 
     /** @var int Visibility expectation - absent from bar. */
     const EXPECT_ABSENT = 0;
@@ -431,96 +432,163 @@ final class general_test extends \advanced_testcase {
      */
     public static function visibility_and_availability_provider(): array {
         return [
-            'Section: future, hidden / Activity: none = absent' => [
-                self::SECTION_AVFUTUREHIDDEN | self::ACTIVITY_VISIBLE,
+            'Section: future hidden avail / Activity: visible = absent' => [
+                self::SECTION_AVFUTUREHIDDEN,
+                self::ACTIVITY_VISIBLE,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, hidden / Activity: future, hidden = absent' => [
-                self::SECTION_AVFUTUREHIDDEN | self::ACTIVITY_AVFUTUREHIDDEN,
+            'Section: future hidden avail / Activity: hidden = absent' => [
+                self::SECTION_AVFUTUREHIDDEN,
+                self::ACTIVITY_HIDDEN,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, hidden / Activity: past, hidden = absent' => [
-                self::SECTION_AVFUTUREHIDDEN | self::ACTIVITY_AVPASTHIDDEN,
+            'Section: future hidden avail / Activity: stealth = absent' => [
+                self::SECTION_AVFUTUREHIDDEN,
+                self::ACTIVITY_STEALTH,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, hidden / Activity: future, visible = absent' => [
-                self::SECTION_AVFUTUREHIDDEN | self::ACTIVITY_AVFUTUREVISIBLE,
+            'Section: future hidden avail / Activity: future hidden avail = absent' => [
+                self::SECTION_AVFUTUREHIDDEN,
+                self::ACTIVITY_AVFUTUREHIDDEN,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, hidden / Activity: past, visible = absent' => [
-                self::SECTION_AVFUTUREHIDDEN | self::ACTIVITY_AVPASTVISIBLE,
+            'Section: future hidden avail / Activity: past hidden avail = absent' => [
+                self::SECTION_AVFUTUREHIDDEN,
+                self::ACTIVITY_AVPASTHIDDEN,
+                self::EXPECT_ABSENT,
+            ],
+            'Section: future hidden avail / Activity: future visible avail = absent' => [
+                self::SECTION_AVFUTUREHIDDEN,
+                self::ACTIVITY_AVFUTUREVISIBLE,
+                self::EXPECT_ABSENT,
+            ],
+            'Section: future hidden avail / Activity: past visible avail = absent' => [
+                self::SECTION_AVFUTUREHIDDEN,
+                self::ACTIVITY_AVPASTVISIBLE,
                 self::EXPECT_ABSENT,
             ],
 
-            'Section: past, hidden / Activity: none = present' => [
-                self::SECTION_AVPASTHIDDEN | self::ACTIVITY_VISIBLE,
+            'Section: past hidden avail / Activity: visible = present' => [
+                self::SECTION_AVPASTHIDDEN,
+                self::ACTIVITY_VISIBLE,
                 self::EXPECT_PRESENT,
             ],
-            'Section: past, hidden / Activity: future, hidden = absent' => [
-                self::SECTION_AVPASTHIDDEN | self::ACTIVITY_AVFUTUREHIDDEN,
+            'Section: past hidden avail / Activity: hidden = absent' => [
+                self::SECTION_AVPASTHIDDEN,
+                self::ACTIVITY_HIDDEN,
                 self::EXPECT_ABSENT,
             ],
-            'Section: past, hidden / Activity: past, hidden = present' => [
-                self::SECTION_AVPASTHIDDEN | self::ACTIVITY_AVPASTHIDDEN,
+            'Section: past hidden avail / Activity: stealth = present' => [
+                self::SECTION_AVPASTHIDDEN,
+                self::ACTIVITY_STEALTH,
                 self::EXPECT_PRESENT,
             ],
-            'Section: past, hidden / Activity: future, visible = unlinked' => [
-                self::SECTION_AVPASTHIDDEN | self::ACTIVITY_AVFUTUREVISIBLE,
+            'Section: past hidden avail / Activity: future hidden avail = absent' => [
+                self::SECTION_AVPASTHIDDEN,
+                self::ACTIVITY_AVFUTUREHIDDEN,
+                self::EXPECT_ABSENT,
+            ],
+            'Section: past hidden avail / Activity: past hidden avail = present' => [
+                self::SECTION_AVPASTHIDDEN,
+                self::ACTIVITY_AVPASTHIDDEN,
+                self::EXPECT_PRESENT,
+            ],
+            'Section: past hidden avail / Activity: future visible avail = unlinked' => [
+                self::SECTION_AVPASTHIDDEN,
+                self::ACTIVITY_AVFUTUREVISIBLE,
                 self::EXPECT_UNLINKED,
             ],
-            'Section: past, hidden / Activity: past, visible = present' => [
-                self::SECTION_AVPASTHIDDEN | self::ACTIVITY_AVPASTVISIBLE,
+            'Section: past hidden avail / Activity: past visible avail = present' => [
+                self::SECTION_AVPASTHIDDEN,
+                self::ACTIVITY_AVPASTVISIBLE,
                 self::EXPECT_PRESENT,
             ],
 
-            'Section: future, visible / Activity: none = absent' => [
-                self::SECTION_AVFUTUREVISIBLE | self::ACTIVITY_VISIBLE,
+            'Section: future visible avail / Activity: visible = absent' => [
+                self::SECTION_AVFUTUREVISIBLE,
+                self::ACTIVITY_VISIBLE,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, visible / Activity: future, hidden = absent' => [
-                self::SECTION_AVFUTUREVISIBLE | self::ACTIVITY_AVFUTUREHIDDEN,
+            'Section: future visible avail / Activity: hidden = absent' => [
+                self::SECTION_AVFUTUREVISIBLE,
+                self::ACTIVITY_HIDDEN,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, visible / Activity: past, hidden = absent' => [
-                self::SECTION_AVFUTUREVISIBLE | self::ACTIVITY_AVPASTHIDDEN,
+            'Section: future visible avail / Activity: stealth = absent' => [
+                self::SECTION_AVFUTUREVISIBLE,
+                self::ACTIVITY_STEALTH,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, visible / Activity: future, visible = absent' => [
-                self::SECTION_AVFUTUREVISIBLE | self::ACTIVITY_AVFUTUREVISIBLE,
+            'Section: future visible avail / Activity: future hidden avail = absent' => [
+                self::SECTION_AVFUTUREVISIBLE,
+                self::ACTIVITY_AVFUTUREHIDDEN,
                 self::EXPECT_ABSENT,
             ],
-            'Section: future, visible / Activity: past, visible = absent' => [
-                self::SECTION_AVFUTUREVISIBLE | self::ACTIVITY_AVPASTVISIBLE,
+            'Section: future visible avail / Activity: past hidden avail = absent' => [
+                self::SECTION_AVFUTUREVISIBLE,
+                self::ACTIVITY_AVPASTHIDDEN,
+                self::EXPECT_ABSENT,
+            ],
+            'Section: future visible avail / Activity: future visible avail = absent' => [
+                self::SECTION_AVFUTUREVISIBLE,
+                self::ACTIVITY_AVFUTUREVISIBLE,
+                self::EXPECT_ABSENT,
+            ],
+            'Section: future visible avail / Activity: past visible avail = absent' => [
+                self::SECTION_AVFUTUREVISIBLE,
+                self::ACTIVITY_AVPASTVISIBLE,
                 self::EXPECT_ABSENT,
             ],
 
-            'Section: past, visible / Activity: none = present' => [
-                self::SECTION_AVPASTVISIBLE | self::ACTIVITY_VISIBLE,
+            'Section: past visible avail / Activity: visible = present' => [
+                self::SECTION_AVPASTVISIBLE,
+                self::ACTIVITY_VISIBLE,
                 self::EXPECT_PRESENT,
             ],
-            'Section: past, visible / Activity: future, hidden = absent' => [
-                self::SECTION_AVPASTVISIBLE | self::ACTIVITY_AVFUTUREHIDDEN,
+            'Section: past visible avail / Activity: hidden = absent' => [
+                self::SECTION_AVPASTVISIBLE,
+                self::ACTIVITY_HIDDEN,
                 self::EXPECT_ABSENT,
             ],
-            'Section: past, visible / Activity: past, hidden = present' => [
-                self::SECTION_AVPASTVISIBLE | self::ACTIVITY_AVPASTHIDDEN,
+            'Section: past visible avail / Activity: stealth = present' => [
+                self::SECTION_AVPASTVISIBLE,
+                self::ACTIVITY_STEALTH,
                 self::EXPECT_PRESENT,
             ],
-            'Section: past, visible / Activity: future, visible = unlinked' => [
-                self::SECTION_AVPASTVISIBLE | self::ACTIVITY_AVFUTUREVISIBLE,
+            'Section: past visible avail / Activity: future hidden avail = absent' => [
+                self::SECTION_AVPASTVISIBLE,
+                self::ACTIVITY_AVFUTUREHIDDEN,
+                self::EXPECT_ABSENT,
+            ],
+            'Section: past visible avail / Activity: past hidden avail = present' => [
+                self::SECTION_AVPASTVISIBLE,
+                self::ACTIVITY_AVPASTHIDDEN,
+                self::EXPECT_PRESENT,
+            ],
+            'Section: past visible avail / Activity: future visible avail = unlinked' => [
+                self::SECTION_AVPASTVISIBLE,
+                self::ACTIVITY_AVFUTUREVISIBLE,
                 self::EXPECT_UNLINKED,
             ],
-            'Section: past, visible / Activity: past, visible = present' => [
-                self::SECTION_AVPASTVISIBLE | self::ACTIVITY_AVPASTVISIBLE,
+            'Section: past visible avail / Activity: past visible avail = present' => [
+                self::SECTION_AVPASTVISIBLE,
+                self::ACTIVITY_AVPASTVISIBLE,
                 self::EXPECT_PRESENT,
             ],
 
-            'Section: none / Activity: none = present' => [
-                self::SECTION_VISIBLE | self::ACTIVITY_VISIBLE,
+            'Section: visible / Activity: visible = present' => [
+                self::SECTION_VISIBLE,
+                self::ACTIVITY_VISIBLE,
                 self::EXPECT_PRESENT,
             ],
-            'Section: none / Activity: stealth = present' => [
-                self::SECTION_VISIBLE | self::ACTIVITY_STEALTH,
+            'Section: visible / Activity: hidden = absent' => [
+                self::SECTION_VISIBLE,
+                self::ACTIVITY_HIDDEN,
+                self::EXPECT_ABSENT,
+            ],
+            'Section: visible / Activity: stealth = present' => [
+                self::SECTION_VISIBLE,
+                self::ACTIVITY_STEALTH,
                 self::EXPECT_PRESENT,
             ],
         ];
@@ -529,12 +597,13 @@ final class general_test extends \advanced_testcase {
     /**
      * Test that various combinations of activity or section visibility and availability
      * behave as expected.
-     * @param int $inputconfig
+     * @param int $sectioninput
+     * @param int $activityinput
      * @param int $expected
      * @covers \block_completion_progress\completion_progress
      * @dataProvider visibility_and_availability_provider
      */
-    public function test_visibility_and_availability($inputconfig, $expected): void {
+    public function test_visibility_and_availability($sectioninput, $activityinput, $expected): void {
         $now = time();
         $pasttime = strtotime('-1 month', $now);
         $futuretime = strtotime('+1 month', $now);
@@ -547,21 +616,21 @@ final class general_test extends \advanced_testcase {
             'section' => 1,
         ]);
         $sectionupdates = [];
-        if ($inputconfig & self::SECTION_HIDDEN) {
+        if ($sectioninput & self::SECTION_HIDDEN) {
             $sectionupdates['visible'] = 0;
         }
-        if ($inputconfig & (self::SECTION_AVPAST_BIT | self::SECTION_AVFUTURE_BIT)) {
+        if ($sectioninput & (self::SECTION_AVPAST_BIT | self::SECTION_AVFUTURE_BIT)) {
             $sectionupdates['availability'] = [
                 'op' => '&',
                 'c' => [['type' => 'date', 'd' => '>=', 't' => null]],
                 'showc' => [true],
             ];
-            if ($inputconfig & self::SECTION_AVHIDDEN_BIT) {
+            if ($sectioninput & self::SECTION_AVHIDDEN) {
                 $sectionupdates['availability']['showc'] = [false]; // Hidden bit set.
             }
-            if ($inputconfig & self::SECTION_AVPAST_BIT) {
+            if ($sectioninput & self::SECTION_AVPAST_BIT) {
                 $sectionupdates['availability']['c'][0]['t'] = $pasttime;
-            } else if ($inputconfig & self::SECTION_AVFUTURE_BIT) {
+            } else if ($sectioninput & self::SECTION_AVFUTURE_BIT) {
                 $sectionupdates['availability']['c'][0]['t'] = $futuretime;
             } else {
                 throw new \coding_exception('expected either past or future');
@@ -572,26 +641,39 @@ final class general_test extends \advanced_testcase {
             course_update_section($this->course, $section, $sectionupdates);
         }
 
+        $activityvisible = 1;
         $activityvisibleoncourse = 1;
-        if ($inputconfig & self::ACTIVITY_STEALTH) {
-            $activityvisibleoncourse = 0;
+        switch ($activityinput & self::ACTIVITY_VIS_MASK) {
+            case self::ACTIVITY_HIDDEN:
+                $activityvisible = 0;
+                break;
+            case self::ACTIVITY_STEALTH:
+                $activityvisibleoncourse = 0;
+                break;
+            case self::ACTIVITY_VISIBLE:
+                break;
+            default:
+                throw new \coding_exception('expected stealth, hidden, or visible');
         }
         $activityavailability = null;
-        if ($inputconfig & (self::ACTIVITY_AVPAST_BIT | self::ACTIVITY_AVFUTURE_BIT)) {
+        if ($activityinput & (self::ACTIVITY_AVPAST_BIT | self::ACTIVITY_AVFUTURE_BIT)) {
             $activityavailability = [
                 'op' => '&',
                 'c' => [['type' => 'date', 'd' => '>=', 't' => null]],
                 'showc' => [true],
             ];
-            if ($inputconfig & self::ACTIVITY_AVHIDDEN_BIT) {
+            if ($activityinput & self::ACTIVITY_AVHIDDEN) {
                 $activityavailability['showc'] = [false]; // Hidden bit set.
             }
-            if ($inputconfig & self::ACTIVITY_AVPAST_BIT) {
-                $activityavailability['c'][0]['t'] = $pasttime;
-            } else if ($inputconfig & self::ACTIVITY_AVFUTURE_BIT) {
-                $activityavailability['c'][0]['t'] = $futuretime;
-            } else {
-                throw new \coding_exception('expected either past or future');
+            switch ($activityinput & (self::ACTIVITY_AVPAST_BIT | self::ACTIVITY_AVFUTURE_BIT)) {
+                case self::ACTIVITY_AVPAST_BIT:
+                    $activityavailability['c'][0]['t'] = $pasttime;
+                    break;
+                case self::ACTIVITY_AVFUTURE_BIT:
+                    $activityavailability['c'][0]['t'] = $futuretime;
+                    break;
+                default:
+                    throw new \coding_exception('expected either past or future');
             }
             $activityavailability = json_encode($activityavailability);
         }
@@ -600,6 +682,7 @@ final class general_test extends \advanced_testcase {
             'course' => $this->course->id,
             'section' => $section->sectionnum,
             'completion' => COMPLETION_TRACKING_MANUAL,
+            'visible' => $activityvisible,
             'visibleoncoursepage' => $activityvisibleoncourse,
             'availability' => $activityavailability,
         ]);
