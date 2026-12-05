@@ -29,10 +29,13 @@ defined('MOODLE_INTERNAL') || die;
 
 use block_completion_progress\completion_progress;
 use block_completion_progress\defaults;
+use block_completion_progress\helpers;
 use context_block;
+use context_course;
 use core_table\dynamic;
 use core_table\local\filter\filterset;
 use core_table\sql_table;
+use moodle_exception;
 use renderable;
 
 require_once($CFG->libdir . '/tablelib.php');
@@ -306,7 +309,7 @@ class overview extends sql_table implements dynamic, renderable {
      */
     public function format_row($row) {
         if (!$this->progress) {
-            $this->progress = (new completion_progress($this->course))->for_overview()->for_block_instance($this->blockinstance);
+            throw new \coding_exception('$this->progress has not been initialised');
         }
         $this->progress->for_user($row);
         return parent::format_row($row);
@@ -383,7 +386,7 @@ class overview extends sql_table implements dynamic, renderable {
      * @param filterset $filterset The filterset object to get the filters from.
      */
     public function set_filterset(filterset $filterset): void {
-        global $DB;
+        global $DB, $PAGE;
 
         $this->courseid = $filterset->get_filter('courseid')->current();
         $this->blockinstanceid = $filterset->get_filter('blockinstanceid')->current();
@@ -392,6 +395,30 @@ class overview extends sql_table implements dynamic, renderable {
         $this->context = \context_course::instance($this->courseid, MUST_EXIST);
         $this->blockinstance = $DB->get_record('block_instances', ['id' => $this->blockinstanceid], '*', MUST_EXIST);
         $this->blockcontext = \context_block::instance($this->blockinstanceid, MUST_EXIST);
+
+        if (
+            !$this->blockcontext->is_child_of($this->context, false) &&
+            !$this->blockcontext->is_child_of(context_course::instance(SITEID), false)
+        ) {
+            throw new moodle_exception('errorinvalidblockinstanceid', 'block_completion_progress');
+        }
+
+        if (!isset($PAGE->context)) {
+            // The call to cm_info::get_icon_url() deep inside completion_progress::for_block_instance()
+            // needs the page context set, but core_table\external\dynamic::get() won't have called its
+            // ::validate_context() method which sets the page context after a bunch of checks, so
+            // we'll preemptively set it given it'll (almost certainly) be a no-op on that second call.
+            $PAGE->set_context($this->context);
+        }
+        $this->progress = (new completion_progress($this->course))->for_overview()->for_block_instance($this->blockinstance);
+        $blockconfig = $this->progress->get_block_config();
+        if (
+            !empty($blockconfig->group) &&
+            !has_capability('moodle/site:accessallgroups', $this->context) &&
+            !helpers::check_group_membership($blockconfig->group, $this->course->id)
+        ) {
+            throw new moodle_exception('notmemberofgroup', 'error');
+        }
 
         parent::set_filterset($filterset);
     }
