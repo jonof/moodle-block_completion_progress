@@ -25,11 +25,15 @@
 namespace block_completion_progress\external;
 
 use block_completion_progress\completion_progress;
+use block_completion_progress\helpers;
+use context_block;
+use context_course;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use moodle_exception;
 
 /**
  * Block instance data service.
@@ -193,22 +197,38 @@ class get_blockinstance_data extends external_api {
             ]
         );
 
-        $context = \context_course::instance($courseid);
+        $context = context_course::instance($courseid);
         self::validate_context($context);
 
         require_capability('block/completion_progress:showbar', $context);
 
         $course = get_course($courseid);
         $blockinstance = $DB->get_record('block_instances', ['id' => $instanceid], '*', MUST_EXIST);
+        $blockcontext = context_block::instance($instanceid);
+        if (
+            !$blockcontext->is_child_of($context, false) &&
+            !$blockcontext->is_child_of(context_course::instance(SITEID), false)
+        ) {
+            throw new moodle_exception('errorinvalidblockinstanceid', 'block_completion_progress');
+        }
 
         $progress = new completion_progress($course);
         if (!$progress->get_completion_info()->is_enabled()) {
-            throw new \moodle_exception('completion_not_enabled_course', 'block_completion_progress');
+            throw new moodle_exception('completion_not_enabled_course', 'block_completion_progress');
         }
 
         $progress->for_user($USER)->for_block_instance($blockinstance);
+        $blockconfig = $progress->get_block_config();
+        if (
+            !empty($blockconfig->group) &&
+            !has_capability('moodle/site:accessallgroups', $context) &&
+            !helpers::check_group_membership($blockconfig->group, $course->id)
+        ) {
+            throw new moodle_exception('notmemberofgroup', 'error');
+        }
+
         if (!$progress->has_visible_activities()) {
-            throw new \moodle_exception('no_activities_config_message', 'block_completion_progress');
+            throw new moodle_exception('no_activities_config_message', 'block_completion_progress');
         }
 
         $output = $PAGE->get_renderer('block_completion_progress');
